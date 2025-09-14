@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>天气查询</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; margin: 20px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 24px; margin-bottom: 12px; }
+    form { display: flex; gap: 8px; margin-bottom: 16px; }
+    input[type="text"] { flex: 1; padding: 10px 12px; font-size: 16px; }
+    button { padding: 10px 14px; font-size: 16px; cursor: pointer; }
+    .card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .muted { color: #6b7280; font-size: 14px; }
+    .error { color: #b91c1c; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > div { flex: 1 1 220px; }
+    #map { height: 300px; width: 100%; margin-top: 16px; border-radius: 8px; border: 1px solid #e5e7eb; }
+  </style>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map = null;
+    let marker = null;
+
+    // 中国省份列表和标准名称映射
+    const validProvinces = [
+      '北京', '天津', '上海', '重庆', // 直辖市
+      '河北', '山西', '辽宁', '吉林', '黑龙江', // 华北、东北
+      '江苏', '浙江', '安徽', '福建', '江西', '山东', // 华东
+      '河南', '湖北', '湖南', '广东', '海南', // 华中、华南
+      '四川', '贵州', '云南', // 西南
+      '陕西', '甘肃', '青海', // 西北
+      '台湾', '内蒙古', '广西', '西藏', '宁夏', '新疆', // 自治区
+      '香港', '澳门' // 特别行政区
+    ];
+
+    // 省份标准名称和准确坐标映射
+    const provinceData = {
+      '北京': { name: '北京市', lat: 39.9042, lng: 116.4074 },
+      '天津': { name: '天津市', lat: 39.3434, lng: 117.3616 },
+      '上海': { name: '上海市', lat: 31.2304, lng: 121.4737 },
+      '重庆': { name: '重庆市', lat: 29.4316, lng: 106.9123 },
+      '河北': { name: '河北省', lat: 38.9048, lng: 115.4861 },
+      '山西': { name: '山西省', lat: 37.5358, lng: 112.5494 },
+      '辽宁': { name: '辽宁省', lat: 41.2956, lng: 122.6085 },
+      '吉林': { name: '吉林省', lat: 43.8868, lng: 125.3245 },
+      '黑龙江': { name: '黑龙江省', lat: 45.7732, lng: 126.6614 },
+      '江苏': { name: '江苏省', lat: 32.0603, lng: 118.7969 },
+      '浙江': { name: '浙江省', lat: 30.2741, lng: 120.1551 },
+      '安徽': { name: '安徽省', lat: 31.8612, lng: 117.2272 },
+      '福建': { name: '福建省', lat: 26.0745, lng: 119.2965 },
+      '江西': { name: '江西省', lat: 28.6820, lng: 115.8579 },
+      '山东': { name: '山东省', lat: 36.6681, lng: 116.9974 },
+      '河南': { name: '河南省', lat: 34.7679, lng: 113.6140 },
+      '湖北': { name: '湖北省', lat: 30.5928, lng: 114.2998 },
+      '湖南': { name: '湖南省', lat: 28.2120, lng: 112.9822 },
+      '广东': { name: '广东省', lat: 23.1291, lng: 113.2644 },
+      '海南': { name: '海南省', lat: 20.0444, lng: 110.1989 },
+      '四川': { name: '四川省', lat: 30.6171, lng: 104.0648 },
+      '贵州': { name: '贵州省', lat: 26.5783, lng: 106.7135 },
+      '云南': { name: '云南省', lat: 25.0438, lng: 102.7108 },
+      '陕西': { name: '陕西省', lat: 34.3416, lng: 108.9398 },
+      '甘肃': { name: '甘肃省', lat: 36.0611, lng: 103.8343 },
+      '青海': { name: '青海省', lat: 36.6237, lng: 101.7782 },
+      '台湾': { name: '台湾省', lat: 23.9739, lng: 120.9820 },
+      '内蒙古': { name: '内蒙古自治区', lat: 44.2930, lng: 111.7656 },
+      '广西': { name: '广西壮族自治区', lat: 22.8150, lng: 108.3669 },
+      '西藏': { name: '西藏自治区', lat: 29.6544, lng: 91.1733 },
+      '宁夏': { name: '宁夏回族自治区', lat: 38.4873, lng: 106.2309 },
+      '新疆': { name: '新疆维吾尔自治区', lat: 43.7930, lng: 87.6177 },
+      '香港': { name: '香港特别行政区', lat: 22.3964, lng: 114.1095 },
+      '澳门': { name: '澳门特别行政区', lat: 22.1987, lng: 113.5439 }
+    };
+
+    // 初始化地图
+    function initMap() {
+      if (!map) {
+        try {
+          map = L.map('map').setView([39.9042, 116.4074], 5); // 默认显示北京
+          // 尝试使用OpenStreetMap，如果失败则使用备用源
+          const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 18,
+            crossOrigin: ''
+          });
+
+          tileLayer.on('tileerror', function(e) {
+            console.warn('瓦片加载失败，尝试备用源');
+            // 如果OpenStreetMap失败，使用CartoDB Voyager作为备用
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+              attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
+              maxZoom: 19
+            }).addTo(map);
+          });
+
+          tileLayer.addTo(map);
+
+          // 强制地图重新计算尺寸
+          setTimeout(() => {
+            if (map) {
+              map.invalidateSize();
+            }
+          }, 100);
+        } catch (error) {
+          console.error('地图初始化失败:', error);
+        }
+      }
+    }
+
+    // 更新地图位置
+    function updateMap(lat, lng, cityName) {
+      if (!map) initMap();
+
+      // 移除旧标记
+      if (marker) {
+        map.removeLayer(marker);
+      }
+
+      // 添加新标记
+      marker = L.marker([lat, lng]).addTo(map)
+        .bindPopup(cityName)
+        .openPopup();
+
+      // 设置地图视图
+      map.setView([lat, lng], 10);
+    }
+
+    async function queryWeather(city) {
+      const res = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '请求失败');
+      return data;
+    }
+
+    // 验证省份输入
+    function validateProvince(province) {
+      // 检查是否在有效省份列表中
+      return validProvinces.some(validProvince =>
+        province.includes(validProvince) || validProvince.includes(province)
+      );
+    }
+
+    // 获取省份数据（名称和坐标）
+    function getProvinceData(inputProvince) {
+      // 找到匹配的省份简称
+      const matchedProvince = validProvinces.find(validProvince =>
+        inputProvince.includes(validProvince) || validProvince.includes(inputProvince)
+      );
+
+      // 返回省份数据，如果没找到就返回默认值
+      return matchedProvince ? provinceData[matchedProvince] : {
+        name: inputProvince,
+        lat: 39.9042,
+        lng: 116.4074
+      };
+    }
+
+    async function onSubmit(event) {
+      event.preventDefault();
+      const input = document.getElementById('city');
+      const province = input.value.trim();
+      const result = document.getElementById('result');
+
+      // 验证省份输入
+      if (!validateProvince(province)) {
+        result.innerHTML = `
+          <div class="error">
+            请输入有效的省份名称！<br>
+            支持的省份：${validProvinces.slice(0, 10).join('、')}等
+          </div>
+        `;
+        return;
+      }
+
+      result.innerHTML = '<div class="muted">查询中...</div>';
+      try {
+        const data = await queryWeather(province);
+        const cur = data.current || {};
+
+        // 获取准确的省份数据
+        const provinceInfo = getProvinceData(province);
+
+        // 使用准确的坐标更新地图位置
+        updateMap(provinceInfo.lat, provinceInfo.lng, provinceInfo.name);
+
+        result.innerHTML = `
+          <div class="card">
+            <div><strong>省份：</strong>${provinceInfo.name}</div>
+            <div class="muted">坐标：${provinceInfo.lat.toFixed(4)}, ${provinceInfo.lng.toFixed(4)}</div>
+            <hr />
+            <div class="row">
+              <div><strong>天气：</strong>${cur.weather_text || ''}（代码：${cur.weather_code ?? ''}）</div>
+              <div><strong>气温：</strong>${cur.temperature_2m ?? ''}°C</div>
+              <div><strong>体感：</strong>${cur.apparent_temperature ?? ''}°C</div>
+              <div><strong>湿度：</strong>${cur.relative_humidity_2m ?? ''}%</div>
+              <div><strong>风速：</strong>${cur.wind_speed_10m ?? ''} m/s</div>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        result.innerHTML = `<div class="error">${err.message}</div>`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('form').addEventListener('submit', onSubmit);
+    });
+
+    // 等待页面完全加载后再初始化地图
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        console.log('正在初始化地图...');
+        initMap();
+      }, 200);
+    });
+  </script>
+</head>
+<body>
+  <div class="container">
+    <h1>省份天气查询</h1>
+    <form id="form">
+      <input id="city" type="text" placeholder="输入省份，例如：北京 / 上海 / 广东 / 浙江" required />
+      <button type="submit">查询</button>
+    </form>
+    <div id="result" class="muted">请输入省份后查询</div>
+    <div id="map"></div>
+  </div>
+</body>
+</html>
+

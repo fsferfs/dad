@@ -1,0 +1,22 @@
+{
+  "log": true,
+  "NON_INTERACTIVE_MODE": false,
+  "GEMINI_API_KEY": "AIzaSyBzYtC_pX_UWU-LQzaKXNNNzGg84nn3Cnk",
+  "router": {
+    "default": "gemini,gemini-1.5-flash",
+    "background": "gemini,gemini-1.5-flash",
+    "think": "gemini,gemini-1.5-flash",
+    "longContext": "gemini,gemini-1.5-flash",
+    "longContextThreshold": 1000000,
+    "webSearch": "gemini,gemini-1.5-flash",
+    "image": "gemini,gemini-1.5-flash"
+  },
+  "transformers": [
+    {
+      "path": "gemini-cli",
+      "options": {
+        "apiKey": "AIzaSyBzYtC_pX_UWU-LQzaKXNNNzGg84nn3Cnk"
+      }
+    }
+  ]
+}
